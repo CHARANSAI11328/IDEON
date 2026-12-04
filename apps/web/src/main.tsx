@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import notebook from './notebook.png'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, matchPath, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import '@fontsource/patrick-hand/latin-400.css'
@@ -26,6 +28,26 @@ function BoxOutline() {
   return <svg className="box-outline" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true">
     <path d="M14 2.5C96 1 260 1 344 2.5Q358 2 358 15L357 61Q358 74 344 74L16 74.5Q2 73 2 63L2.5 16Q2 3 14 2.5Z" />
   </svg>
+}
+
+function ClosedBook() {
+  return <main className="closed" tabIndex={-1}>
+    <img src={notebook} alt="Dark blue IDEON notebook by K. Charan Sai" fetchPriority="high"/>
+    <section>
+      <h1>IDEON</h1>
+      <p>The Planning Notes for Projects</p>
+      <Link to="/notes">Open Notes <span aria-hidden="true">→</span></Link>
+    </section>
+  </main>
+}
+
+function Masthead() {
+  return <div className="mast" aria-hidden="true">
+    <svg viewBox="0 0 36 44" width="32" height="40" fill="none" stroke="#b78018" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M13 32c0-6-6-7-6-14a11 11 0 0 1 22 0c0 7-6 8-6 14zM14 35h8m-7 3h6m-5 3h4M18 1v3M3 6l3 3M1 18h3m28 0h3M30 9l3-3M4 30l3-3m22 0 3 3"/>
+    </svg>
+    <span><b>IDEON</b>planning notes for projects</span><i/>Project Notebook
+  </div>
 }
 
 function Home() {
@@ -74,7 +96,7 @@ function Home() {
   }
 
   return <>
-    <header className="cover">
+    <div className="leaf"><Masthead/><header className="cover">
       <h1>IDEON</h1>
       <p>The Planning Notes for Projects</p>
     </header>
@@ -95,7 +117,7 @@ function Home() {
           <Fragment key={title}>{index > 0 && <Arrow />}<span className={'node example-box ' + tones[index]}><BoxOutline/><span>{title}</span></span></Fragment>)}
       </div>
     </figure>
-    <section className="write">
+    <Link className="close-book nav-link" to="/">← Close notes</Link></div><div className="leaf"><Masthead/><section className="write">
       <form onSubmit={submit}>
         <h2><label htmlFor="idea"><mark>Write your project idea</mark></label></h2>
         <p id="idea-help">What do you want to make, and who is it for?</p>
@@ -115,19 +137,18 @@ function Home() {
         {error && <p id="generation-error" role="alert" className="problem">{error}</p>}
         {fixtureMode && <p className="small"><mark className="pink">Development fixture</mark> Generates sample plans locally.</p>}
       </form>
-      {last && <p><Link to={chartPath(last.id, last.plans[0].id)}>Open your latest saved roadmap</Link></p>}
-    </section>
+      {last && <p><Link to={chartPath(last.id, last.plans[0].id)}>Open your latest saved roadmap</Link></p>}</section></div>
   </>
 }
 
 function NotebookLink() {
-  return <Link className="nav-link" to="/">← IDEON notebook</Link>
+  return <Link className="nav-link" to="/notes">← IDEON notebook</Link>
 }
 
 function Missing() {
-  return <><NotebookLink/><h1>This page isn’t available</h1>
+  return <div className="leaf missing"><Masthead/><NotebookLink/><h1>This page isn’t available</h1>
     <p>The requested roadmap, plan, or stage couldn’t be found on this device. Saved plans are stored in the browser where they were generated.</p>
-    <Link to="/">Go to the notebook</Link></>
+    <Link to="/notes">Go to the notebook</Link></div>
 }
 
 function RoadmapPage({ detail = false }: { detail?: boolean }) {
@@ -158,7 +179,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
   }, [location.key, location.state, roadmap.id, plan.id])
 
   return <>
-    <NotebookLink/>
+    <div className="leaf"><Masthead/><NotebookLink/>
     <header className="page-heading">
       <p className="overline">Project roadmap {roadmap.id.startsWith('fixture-') && <mark className="pink">Development fixture</mark>}</p>
       <h1 ref={heading} tabIndex={-1}>{roadmap.title}</h1>
@@ -177,7 +198,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
           <span><b>Tradeoff</b> {option.tradeoff}</span>
         </Link>)}
     </nav>
-    <section aria-labelledby="chart-title" className="chart-section">
+    </div><div className="leaf"><Masthead/><section aria-labelledby="chart-title" className="chart-section">
       <h2 id="chart-title"><mark>Plan {index + 1} · {plan.name}</mark></h2>
       <p>{plan.summary} Open a step for details.</p>
       <ol className="flow" key={plan.id}>
@@ -195,8 +216,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
           </Link>
         </li>)}
         <li><Arrow delay={plan.stages.length * 80}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 80 + 65 + 'ms' }}>Finish</span></li>
-      </ol>
-    </section>
+      </ol></section></div>
   </>
 }
 
@@ -218,14 +238,14 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
   }, [roadmap.id, plan.id, stage.id, context?.chartKey, context?.trigger])
 
   return <>
-    <Link className="nav-link" to={chart} replace state={{ restoreStage: stage.id, saved: context?.saved }}
+    <div className="leaf stage"><Masthead/><Link className="nav-link" to={chart} replace state={{ restoreStage: stage.id, saved: context?.saved }}
       onClick={event => {
         if (context?.fromChart && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
           event.preventDefault()
           navigate(-1)
         }
       }}>← Back to flowchart</Link>
-    <article className="stage">
+
       <header className="page-heading">
         <p className="overline">Plan {index + 1} · {plan.name} · Step {stageIndex + 1} of {plan.stages.length}</p>
         {roadmap.id.startsWith('fixture-') && <p><mark className="pink">Development fixture</mark></p>}
@@ -236,7 +256,7 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
         {stage.tools.length ? <ul>{stage.tools.map((tool, n) => <li key={n}>{tool.name}</li>)}</ul> : <p>No specific tools listed for this step.</p>}
       </section>
       <section><h2><mark>Why these tools</mark></h2><p>{stage.why}</p></section>
-      <section><h2><mark className="pink">Cost and limits</mark></h2>
+    </div><div className="leaf stage"><Masthead/><section><h2><mark className="pink">Cost and limits</mark></h2>
         <p>{plan.costSummary}</p>
         {!!stage.tools.length && <ul>{stage.tools.map((tool, n) => <li key={n}>
           <strong>{tool.name} · {costLabels[tool.costStatus]}</strong> {tool.costNote}
@@ -249,30 +269,59 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
         {previous ? <Link className="nav-link" replace state={{ ...context, turnBack: true }} to={stagePath(roadmap.id, plan.id, previous.id)}>← Previous</Link> : <button disabled>← Previous</button>}
         {next ? <Link className="nav-link" replace state={{ ...context, turnBack: false }} to={stagePath(roadmap.id, plan.id, next.id)}>Next →</Link> : <button disabled>Next →</button>}
       </nav>
-    </article>
+    </div>
   </>
+}
+
+function pageDepth(path: string) {
+  if (path === '/') return 0
+  if (path === '/notes') return 1
+  return matchPath(stagePattern, path) ? 3 : 2
 }
 
 function App() {
   const location = useLocation()
-  const [page, setPage] = useState({ pathname: location.pathname, turn: '' })
-  if (page.pathname !== location.pathname) {
-    const fromStage = Boolean(matchPath(stagePattern, page.pathname))
-    const toStage = Boolean(matchPath(stagePattern, location.pathname))
-    const backwards = fromStage && (!toStage || location.state?.turnBack === true)
-    const turn = fromStage || toStage ? (backwards ? 'back' : 'forward') : ''
-    setPage({ pathname: location.pathname, turn })
-  }
+  const [visible, setVisible] = useState(location)
+  const active = useRef<ViewTransition | null>(null)
 
-  return <>
-    <main className="sheet"><Routes>
-      <Route path="/" element={<Home/>}/>
+  useLayoutEffect(() => {
+    if (visible.key === location.key) return
+    active.current?.skipTransition()
+    const from = pageDepth(visible.pathname)
+    const to = pageDepth(location.pathname)
+    const backwards = to < from || (to === from && location.state?.turnBack)
+    const root = document.documentElement
+    root.dataset.turn = backwards ? 'back' : 'forward'
+    root.dataset.binding = from === 0 || to === 0 ? 'cover' : 'paper'
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setVisible(location)
+      return
+    }
+
+    let current = true
+    const transition = document.startViewTransition(() => {
+      if (current) flushSync(() => setVisible(location))
+    })
+    active.current = transition
+    return () => { current = false }
+  }, [location, visible])
+
+  useLayoutEffect(() => {
+    if (visible.pathname === '/' || visible.pathname === '/notes') {
+      window.scrollTo(0, 0)
+      document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true })
+    }
+  }, [visible.key, visible.pathname])
+
+  return <Routes location={visible}>
+    <Route path="/" element={<ClosedBook/>}/>
+    <Route path="*" element={<main className="sheet" tabIndex={-1}><Routes>
+      <Route path="/notes" element={<Home/>}/>
       <Route path="/roadmaps/:id/plans/:planId" element={<RoadmapPage/>}/>
       <Route path={stagePattern} element={<RoadmapPage detail/>}/>
       <Route path="*" element={<Missing/>}/>
-    </Routes></main>
-    {page.turn && <div key={location.key} className="page-turn" data-direction={page.turn} aria-hidden="true"/>}
-  </>
+    </Routes></main>}/>
+  </Routes>
 }
 
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>)

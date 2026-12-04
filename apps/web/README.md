@@ -26,7 +26,7 @@ The browser suite uses installed Chrome by default. Set `IDEON_BROWSER_CHANNEL=m
 - Use [the roadmap contract](../../contracts/roadmap-v1.md) and [JSON Schema](../../contracts/roadmap-v1.schema.json) from commit `9cc2daf`.
 - Implement the versioned JSON POST endpoint and return exactly three plans with stable, distinct IDs, ordered stages and safe error envelopes.
 - Set the public `VITE_API_BASE_URL` at build time. Leave it empty for same-origin routing. Allow the web origin and JSON POST preflight if the API is cross-origin. Keep provider credentials on the server.
-- Serve `dist/` at the origin root over HTTPS. Configure SPA rewrites for `/roadmaps/*` to `/index.html`, preserving real asset and API routes. Serve `/sw.js` with revalidation so clients pick up new shells.
+- Serve `dist/` at the origin root over HTTPS. Configure SPA rewrites for `/notes` and `/roadmaps/*` to `/index.html`, preserving real asset and API routes. Serve `/sw.js` with revalidation so clients pick up new shells.
 - Check a successful live request, each supported error status and a refresh of a nested stage URL against the integrated deployment.
 
 The worker precaches the built shell. Successful roadmaps and last-opened stages live in browser storage for the same origin. The app surfaces missing records and failed writes. Generation uses a POST outside the worker cache and requires connectivity. Install availability depends on browser and platform support. The self-hosted fonts are distributed under the SIL Open Font License. See the licenses for [Patrick Hand](public/OFL-Patrick-Hand.txt) and [Caveat](public/OFL-Caveat.txt).

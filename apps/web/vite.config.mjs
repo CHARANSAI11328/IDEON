@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
-  const isNotebookRoute = url.pathname === '/' || url.pathname.startsWith('/roadmaps/');
+  const isNotebookRoute = url.pathname === '/' || url.pathname === '/notes' || url.pathname.startsWith('/roadmaps/');
   if (request.mode === 'navigate' && isNotebookRoute) {
     event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match('/index.html'))));
   } else if (SHELL.includes(url.pathname)) {
