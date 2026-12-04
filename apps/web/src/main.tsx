@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import '@fontsource/kalam/latin-400.css'
-import '@fontsource/kalam/latin-700.css'
+import '@fontsource/patrick-hand/latin-400.css'
+import '@fontsource/caveat/latin-700.css'
 import { errors, fixtureMode, generate, lengthOf, offlineMessage, type Roadmap, type Tool } from './roadmap'
 import { latestRoadmap, loadRoadmap, rememberedStage, rememberStage, saveRoadmap } from './storage'
 import './style.css'
@@ -16,8 +16,14 @@ const costLabels: Record<Tool['costStatus'], string> = {
 }
 
 function Arrow({ delay = 0 }: { delay?: number }) {
-  return <svg className="arrow" style={{ animationDelay: delay + 'ms' }} width="28" height="30" viewBox="0 0 28 30" aria-hidden="true">
-    <path d="M14 2v24m-6-7 6 7 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+  return <svg className="arrow" style={{ animationDelay: delay + 'ms' }} width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <path className="arrow-ink" pathLength="1" d="M16 1c-1 8 1.5 15 .2 28m-6-7 6 7 5.5-7.3" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+}
+
+function BoxOutline() {
+  return <svg className="box-outline" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M14 2.5C96 1 260 1 344 2.5Q358 2 358 15L357 61Q358 74 344 74L16 74.5Q2 73 2 63L2.5 16Q2 3 14 2.5Z" />
   </svg>
 }
 
@@ -85,7 +91,7 @@ function Home() {
       <figcaption><mark className="pink">Worked example</mark> <span>Campus lost and found</span></figcaption>
       <div className="mini">
         {['Item found', 'Log at the desk', 'Check the claim', 'Return the item'].map((title, index) =>
-          <Fragment key={title}>{index > 0 && <Arrow />}<span className={'node ' + tones[index]}>{title}</span></Fragment>)}
+          <Fragment key={title}>{index > 0 && <Arrow />}<span className={'node example-box ' + tones[index]}><BoxOutline/><span>{title}</span></span></Fragment>)}
       </div>
     </figure>
     <section className="write">
@@ -180,7 +186,11 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
           <Link id={'stage-' + stage.id} className={'node process ' + tones[step % tones.length]}
             style={{ animationDelay: step * 80 + 65 + 'ms' }}
             to={stagePath(roadmap.id, plan.id, stage.id)} state={{ fromChart: true, chartKey: location.key, trigger: stage.id, saved: location.state?.saved }}>
-            <small>Step {step + 1}{last === stage.id && ' · Last opened'}</small>{stage.title}
+            <BoxOutline/>
+            <span className="process-copy"><small>Step {step + 1}{last === stage.id && ' · Last opened'}</small>{stage.title}</span>
+            <svg className="detail-arrow" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M4 12q7 .5 15-.5m-6-5 6 5-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
           </Link>
         </li>)}
         <li><Arrow delay={plan.stages.length * 80}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 80 + 65 + 'ms' }}>Finish</span></li>

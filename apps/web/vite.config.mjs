@@ -8,7 +8,7 @@ export default defineConfig({
     name: 'ideon-app-shell',
     generateBundle(_, bundle) {
       const assets = Object.keys(bundle).filter(file => !file.endsWith('.map')).sort()
-      const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'OFL-Kalam.txt']
+      const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'OFL-Patrick-Hand.txt', 'OFL-Caveat.txt']
       const hash = createHash('sha256')
       for (const file of assets) {
         const item = bundle[file]
