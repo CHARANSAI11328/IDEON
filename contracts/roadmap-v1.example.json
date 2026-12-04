@@ -1,0 +1,118 @@
+{
+  "version": "1",
+  "id": "campus-example",
+  "title": "Campus lost and found",
+  "idea": "Build a campus lost-and-found service so students can reclaim their belongings.",
+  "plans": [
+    {
+      "id": "desk",
+      "name": "Staffed claim desk",
+      "summary": "Route reports to a shared staff checklist.",
+      "tradeoff": "Staff must review and close every claim.",
+      "difficulty": "beginner",
+      "costSummary": "Paper or local files can be free. Printing may cost extra.",
+      "stages": [
+        {
+          "id": "step-1",
+          "title": "Draft the intake form",
+          "action": "Ask for item category, time and location. Keep identifying details private.",
+          "why": "A consistent intake form makes reports comparable.",
+          "doneWhen": "A colleague can log a found item without help.",
+          "tools": []
+        },
+        {
+          "id": "step-2",
+          "title": "Set up the staff log",
+          "action": "Give each report a reference and record shelf location and claim status.",
+          "why": "A shared reference keeps staff handovers simple.",
+          "doneWhen": "Two staff members can find the same record by reference.",
+          "tools": [
+            {
+              "name": "Local spreadsheet",
+              "costStatus": "free_local",
+              "costNote": "Use a spreadsheet editor already available on the staff computer.",
+              "sourceUrl": null,
+              "checkedAt": null
+            }
+          ]
+        },
+        {
+          "id": "step-3",
+          "title": "Rehearse a handover",
+          "action": "Ask the claimant to describe a private detail and record the pickup.",
+          "why": "Private verification reduces accidental handovers.",
+          "doneWhen": "A test item is returned and marked closed.",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "name": "Moderated noticeboard",
+      "summary": "Publish approved listings and route claims to a moderator.",
+      "tradeoff": "Students can search, but moderators review listings and claims.",
+      "difficulty": "intermediate",
+      "costSummary": "Hosting and form limits depend on the platform.",
+      "stages": [
+        {
+          "id": "step-1",
+          "title": "Sketch public listings",
+          "action": "Show category, approximate location and date without identifying details.",
+          "why": "Public cards help students scan while preserving a way to verify ownership.",
+          "doneWhen": "A student can locate a likely match using only the public fields.",
+          "tools": []
+        },
+        {
+          "id": "step-2",
+          "title": "Add review and claim queues",
+          "action": "Keep submissions private until a moderator approves them. Collect claim evidence privately.",
+          "why": "Moderation protects sensitive details and filters spam.",
+          "doneWhen": "A pending report stays hidden and a private claim reaches staff.",
+          "tools": []
+        },
+        {
+          "id": "step-3",
+          "title": "Test pickup and expiry",
+          "action": "Confirm ownership at the desk, close the listing and expire stale posts.",
+          "why": "Removing old listings keeps search useful.",
+          "doneWhen": "A closed test listing disappears from public search.",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "match",
+      "name": "Private matching portal",
+      "summary": "Compare private lost and found reports and send suggested matches for staff review.",
+      "tradeoff": "Less public exposure, with more workflow and maintenance to build.",
+      "difficulty": "advanced",
+      "costSummary": "Hosting and message delivery may incur charges.",
+      "stages": [
+        {
+          "id": "step-1",
+          "title": "Model the two report types",
+          "action": "Create separate records for lost and found items with normalized categories and time ranges.",
+          "why": "Structured records make comparisons repeatable.",
+          "doneWhen": "Sample reports can be entered and retrieved with identical field conventions.",
+          "tools": []
+        },
+        {
+          "id": "step-2",
+          "title": "Build match suggestions",
+          "action": "Compare category, location and date and show likely matches in a staff queue.",
+          "why": "Suggestions narrow the search while staff verify ownership.",
+          "doneWhen": "A seeded matching pair appears and an unrelated pair stays out.",
+          "tools": []
+        },
+        {
+          "id": "step-3",
+          "title": "Close the claim loop",
+          "action": "Notify the claimant privately, confirm pickup and close both records.",
+          "why": "Closing both records avoids duplicate notifications.",
+          "doneWhen": "A test pickup closes the pair and prevents further alerts.",
+          "tools": []
+        }
+      ]
+    }
+  ]
+}
