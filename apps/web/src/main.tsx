@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, matchPath, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import '@fontsource/patrick-hand/latin-400.css'
 import '@fontsource/caveat/latin-700.css'
 import { errors, fixtureMode, generate, lengthOf, offlineMessage, type Roadmap, type Tool } from './roadmap'
@@ -9,6 +9,7 @@ import './style.css'
 
 const chartPath = (id: string, planId: string) => '/roadmaps/' + id + '/plans/' + planId
 const stagePath = (id: string, planId: string, stageId: string) => chartPath(id, planId) + '/stages/' + stageId
+const stagePattern = '/roadmaps/:id/plans/:planId/stages/:stageId'
 const returnTargets = new Map<string, string>()
 const tones = ['blue', 'mint', 'yellow', 'lilac']
 const costLabels: Record<Tool['costStatus'], string> = {
@@ -245,20 +246,33 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
       </section>
       <section className="done"><h2>Done when</h2><p>{stage.doneWhen}</p></section>
       <nav className="stage-nav" aria-label="Stage navigation">
-        {previous ? <Link className="nav-link" replace state={context} to={stagePath(roadmap.id, plan.id, previous.id)}>← Previous</Link> : <button disabled>← Previous</button>}
-        {next ? <Link className="nav-link" replace state={context} to={stagePath(roadmap.id, plan.id, next.id)}>Next →</Link> : <button disabled>Next →</button>}
+        {previous ? <Link className="nav-link" replace state={{ ...context, turnBack: true }} to={stagePath(roadmap.id, plan.id, previous.id)}>← Previous</Link> : <button disabled>← Previous</button>}
+        {next ? <Link className="nav-link" replace state={{ ...context, turnBack: false }} to={stagePath(roadmap.id, plan.id, next.id)}>Next →</Link> : <button disabled>Next →</button>}
       </nav>
     </article>
   </>
 }
 
 function App() {
-  return <main className="sheet"><Routes>
-    <Route path="/" element={<Home/>}/>
-    <Route path="/roadmaps/:id/plans/:planId" element={<RoadmapPage/>}/>
-    <Route path="/roadmaps/:id/plans/:planId/stages/:stageId" element={<RoadmapPage detail/>}/>
-    <Route path="*" element={<Missing/>}/>
-  </Routes></main>
+  const location = useLocation()
+  const [page, setPage] = useState({ pathname: location.pathname, turn: '' })
+  if (page.pathname !== location.pathname) {
+    const fromStage = Boolean(matchPath(stagePattern, page.pathname))
+    const toStage = Boolean(matchPath(stagePattern, location.pathname))
+    const backwards = fromStage && (!toStage || location.state?.turnBack === true)
+    const turn = fromStage || toStage ? (backwards ? 'back' : 'forward') : ''
+    setPage({ pathname: location.pathname, turn })
+  }
+
+  return <>
+    <main className="sheet"><Routes>
+      <Route path="/" element={<Home/>}/>
+      <Route path="/roadmaps/:id/plans/:planId" element={<RoadmapPage/>}/>
+      <Route path={stagePattern} element={<RoadmapPage detail/>}/>
+      <Route path="*" element={<Missing/>}/>
+    </Routes></main>
+    {page.turn && <div key={location.key} className="page-turn" data-direction={page.turn} aria-hidden="true"/>}
+  </>
 }
 
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>)
