@@ -1,7 +1,3 @@
-import Ajv2020 from 'ajv/dist/2020.js'
-import addFormats from 'ajv-formats'
-import schema from '../../../contracts/roadmap-v1.schema.json'
-
 export type Tool = {
   name: string
   costStatus: 'free_local' | 'free_tier' | 'paid' | 'unverified'
@@ -33,14 +29,55 @@ export type Roadmap = {
   clarifyingQuestions?: ClarifyingQuestion[]; plans: Plan[]
 }
 
-const ajv = new Ajv2020()
-addFormats(ajv)
-const validate = ajv.compile<Roadmap>(schema)
+const ID_RE = /^[A-Za-z0-9_-]+$/
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const COST_STATUSES = new Set(['free_local', 'free_tier', 'paid', 'unverified'])
+const DIFFICULTIES = new Set(['beginner', 'intermediate', 'advanced'])
+const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
+const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const unique = (items: { id: string }[]) => new Set(items.map(item => item.id)).size === items.length
 
-export function isRoadmap(data: unknown): data is Roadmap {
-  return validate(data) && unique(data.plans) && data.plans.every(plan => unique(plan.stages))
+function isTool(v: unknown): v is Tool {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.name) &&
+    typeof v.costStatus === 'string' && COST_STATUSES.has(v.costStatus) &&
+    isNonEmptyString(v.costNote) &&
+    (v.sourceUrl === null || (typeof v.sourceUrl === 'string' && v.sourceUrl.length > 0)) &&
+    (v.checkedAt === null || (typeof v.checkedAt === 'string' && DATE_RE.test(v.checkedAt)))
 }
+
+function isStage(v: unknown): v is Stage {
+  if (!isRecord(v)) return false
+  return typeof v.id === 'string' && ID_RE.test(v.id) &&
+    isNonEmptyString(v.title) &&
+    isNonEmptyString(v.action) &&
+    isNonEmptyString(v.why) &&
+    isNonEmptyString(v.doneWhen) &&
+    Array.isArray(v.tools) && v.tools.every(isTool)
+}
+
+function isPlan(v: unknown): v is Plan {
+  if (!isRecord(v)) return false
+  return typeof v.id === 'string' && ID_RE.test(v.id) &&
+    isNonEmptyString(v.name) &&
+    isNonEmptyString(v.summary) &&
+    isNonEmptyString(v.tradeoff) &&
+    typeof v.difficulty === 'string' && DIFFICULTIES.has(v.difficulty) &&
+    isNonEmptyString(v.costSummary) &&
+    Array.isArray(v.stages) && v.stages.length >= 3 && v.stages.length <= 8 &&
+    v.stages.every(isStage) && unique(v.stages)
+}
+
+export function isRoadmap(data: unknown): data is Roadmap {
+  if (!isRecord(data)) return false
+  return data.version === '1' &&
+    typeof data.id === 'string' && ID_RE.test(data.id) &&
+    isNonEmptyString(data.title) &&
+    typeof data.idea === 'string' && lengthOf(data.idea) >= 12 && lengthOf(data.idea) <= 1500 &&
+    Array.isArray(data.plans) && data.plans.length === 3 &&
+    data.plans.every(isPlan) && unique(data.plans)
+}
+
 export const lengthOf = (idea: string) => Array.from(idea.trim()).length
 
 export const errors: Record<number, string> = {
