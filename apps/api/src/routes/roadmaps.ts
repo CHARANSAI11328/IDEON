@@ -90,6 +90,7 @@ export function createRoadmapsHandler(config: AppConfig, provider: AIProvider) {
       const firstResult = await provider.generateRoadmap({
         idea: reqValidation.idea,
         signal: controller.signal,
+        answers: reqValidation.answers,
       });
       res.locals.usage = firstResult.usage;
 
@@ -117,6 +118,7 @@ export function createRoadmapsHandler(config: AppConfig, provider: AIProvider) {
           idea: reqValidation.idea,
           signal: controller.signal,
           repairHint: validation.reason,
+          answers: reqValidation.answers,
         });
         res.locals.usage = mergeUsage(firstResult.usage, repairResult.usage);
 

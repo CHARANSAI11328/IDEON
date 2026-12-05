@@ -115,6 +115,16 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
   return {
     refusalReason: null,
     title: 'Student project roadmap',
+    clarifyingQuestions: [
+      {
+        question: 'Which coding environment are you using?',
+        options: ['Antigravity', 'Codex', 'VS Code / Local'],
+      },
+      {
+        question: 'What is your budget preference for tools?',
+        options: ['100% Free & Open Source only', 'Free tier cloud hosting is fine'],
+      },
+    ],
     plans: [
       {
         name: 'No-code prototype',
@@ -129,6 +139,7 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
             why: 'Keeping scope small speeds up initial testing.',
             doneWhen: 'A peer completes the form with sample data in under two minutes.',
             toolNames: ['Google Forms'],
+            checklist: ['List 4-6 essential fields', 'Create form and test submission'],
           },
           {
             title: 'Track entries in sheet',
@@ -136,6 +147,7 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
             why: 'A structured log prevents lost requests.',
             doneWhen: 'Five test entries are filtered by status without errors.',
             toolNames: ['Google Sheets'],
+            checklist: ['Add status dropdown column', 'Create open/closed filter views'],
           },
           {
             title: 'Run pilot feedback',
@@ -143,6 +155,7 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
             why: 'Early feedback catches confusing steps before coding.',
             doneWhen: 'Three pilot runs finish and top two bottlenecks are documented.',
             toolNames: [],
+            checklist: ['Run 3 live walkthroughs', 'Document top 2 improvements'],
           },
         ],
       },
@@ -154,25 +167,73 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
         costSummary: 'Local development is free; public hosting depends on free-tier limits or paid plans.',
         stages: [
           {
-            title: 'Model core data',
-            action: 'Create a minimal schema for primary records and status transitions.',
-            why: 'Clear data boundaries simplify API and UI logic.',
+            title: 'Choose dev platform & setup',
+            action: 'Initialize your workspace using your preferred AI coding assistant or local editor.',
+            why: 'A clean starting setup prevents dependency and tooling friction later.',
+            doneWhen: 'Local dev server starts and renders a starter page without errors.',
+            toolNames: ['Vite', 'Node.js', 'TypeScript'],
+            ideOptions: [
+              {
+                name: 'Antigravity',
+                bestFor: 'Full-stack agentic planning, editing, and browser verification',
+                setupSteps: ['Open project folder in Antigravity', 'Run npm create vite@latest', 'Verify dev server in preview'],
+              },
+              {
+                name: 'Codex',
+                bestFor: 'Fast CLI-driven code generation and automated tests',
+                setupSteps: ['Initialize git repo', 'Scaffold Vite + Express workspace', 'Run test watcher'],
+              },
+              {
+                name: 'VS Code / Local',
+                bestFor: 'Hands-on manual coding with extensions',
+                setupSteps: ['Install Node.js LTS and VS Code', 'Run npm create vite@latest', 'Start npm run dev'],
+              },
+            ],
+            checklist: ['Install Node.js 22+', 'Initialize Git repository', 'Start local dev server'],
+          },
+          {
+            title: 'Design frontend UI & colors',
+            action: 'Select a cohesive color palette, typography, and responsive layout before coding components.',
+            why: 'Consistent design tokens make the interface readable and polished.',
+            doneWhen: 'All core views render cleanly on mobile and desktop with readable contrast.',
+            toolNames: ['React', 'Tailwind CSS'],
+            designPalettes: [
+              {
+                name: 'Crisp Studio Light',
+                rationale: 'High readability for student portfolios and dashboards.',
+                fontPair: 'Plus Jakarta Sans + Inter',
+                colors: { background: '#F8FAFC', surface: '#FFFFFF', primary: '#1E293B', accent: '#2563EB', text: '#0F172A' },
+              },
+              {
+                name: 'Warm Paper Editorial',
+                rationale: 'Inviting notebook-inspired contrast with warm highlights.',
+                fontPair: 'Fraunces + Source Sans 3',
+                colors: { background: '#FAF6EF', surface: '#FFFDF7', primary: '#172443', accent: '#D97706', text: '#1E293B' },
+              },
+            ],
+            checklist: ['Pick a color palette', 'Configure CSS variables', 'Build responsive layout'],
+          },
+          {
+            title: 'Build backend & credentials',
+            action: 'Create API endpoints, connect SQLite or Postgres, and store secrets in .env.',
+            why: 'Keeping credentials server-side protects user data and API keys.',
             doneWhen: 'Create and read operations pass against a local database.',
-            toolNames: ['SQLite', 'Node.js'],
-          },
-          {
-            title: 'Build interactive UI',
-            action: 'Implement the main submission and review views with clear validation messages.',
-            why: 'Immediate feedback helps users fix input mistakes.',
-            doneWhen: 'A user submits valid data and sees the updated view without reloading.',
-            toolNames: ['React'],
-          },
-          {
-            title: 'Verify edge cases',
-            action: 'Test empty states, invalid inputs, and offline or error recovery.',
-            why: 'Handling errors gracefully prevents lost work.',
-            doneWhen: 'Automated tests pass for valid and invalid submission paths.',
-            toolNames: ['Git & GitHub'],
+            toolNames: ['Express', 'SQLite'],
+            credentials: [
+              {
+                envVar: 'DATABASE_URL',
+                provider: 'SQLite / PostgreSQL',
+                howToGet: 'Use file:./dev.db locally or copy connection string from Supabase/Neon dashboard.',
+                required: true,
+              },
+              {
+                envVar: 'ADMIN_SECRET',
+                provider: 'Local App Auth',
+                howToGet: 'Generate a random 32-byte hex string locally and add it to .env.',
+                required: true,
+              },
+            ],
+            checklist: ['Create .env and add to .gitignore', 'Build REST endpoints', 'Verify CRUD tests'],
           },
         ],
       },
@@ -189,6 +250,15 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
             why: 'Role boundaries protect sensitive actions and data.',
             doneWhen: 'Unauthorized requests are blocked while signed-in users succeed.',
             toolNames: ['Auth0'],
+            credentials: [
+              {
+                envVar: 'AUTH0_CLIENT_ID',
+                provider: 'Auth0',
+                howToGet: 'Create a free Auth0 Application in the Auth0 Dashboard and copy Client ID.',
+                required: true,
+              },
+            ],
+            checklist: ['Create Auth0 tenant', 'Configure callback URLs', 'Test role guard'],
           },
           {
             title: 'Connect cloud database',
@@ -196,13 +266,15 @@ function defaultMockRoadmap(idea: string): RawProviderRoadmap {
             why: 'Persistent shared storage supports concurrent users.',
             doneWhen: 'Two separate test accounts read and write only their permitted records.',
             toolNames: ['Supabase', 'PostgreSQL'],
+            checklist: ['Create Supabase project', 'Enable Row Level Security', 'Run migration'],
           },
           {
             title: 'Deploy and monitor',
             action: 'Publish the service with health checks, error logging, and rate limits.',
             why: 'Monitoring catches outages and quota spikes early.',
             doneWhen: 'Health endpoint returns 200 and rate-limit tests trigger 429 as expected.',
-            toolNames: ['Vercel'],
+            toolNames: ['Vercel', 'Git & GitHub'],
+            checklist: ['Add env vars in Vercel', 'Deploy production build', 'Verify /healthz'],
           },
         ],
       },

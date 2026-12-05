@@ -1,6 +1,6 @@
 # IDEON roadmap API v1
 
-Send `POST /api/v1/roadmaps` with `Content-Type: application/json` and body `{"idea":"..."}`. Trim the idea on both client and server and accept 12–1500 Unicode code points after trimming. The request schema describes the normalized input.
+Send `POST /api/v1/roadmaps` with `Content-Type: application/json` and body `{"idea":"..."}` (or `{"idea":"...", "answers": {...}}` when refining a roadmap with clarifying answers). Trim the idea on both client and server and accept 12–1500 Unicode code points after trimming. The request schema describes the normalized input.
 
 Return HTTP 200 with the response in [roadmap-v1.schema.json](roadmap-v1.schema.json). The root schema describes success. The request and error envelope are in `$defs.request` and `$defs.error`. See [the valid campus response](roadmap-v1.example.json).
 

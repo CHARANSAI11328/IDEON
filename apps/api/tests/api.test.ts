@@ -491,3 +491,33 @@ test('CORS restricts origins and allows JSON POST preflight for configured origi
     assert.equal(blockedPreflight.headers.get('access-control-allow-origin'), null);
   });
 });
+
+test('Extended builder fields (ideOptions, designPalettes, credentials, checklist, clarifyingQuestions) and answers validate', async () => {
+  let receivedAnswers: Record<string, string> | undefined;
+  const spyProvider = new MockProvider(async (params) => {
+    receivedAnswers = params.answers;
+    return new MockProvider().generateRoadmap(params);
+  });
+  const app = createApp(testConfig(), { provider: spyProvider, disableLogging: true });
+
+  await withServer(app, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/api/v1/roadmaps`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idea: 'Build a student portfolio website with an admin CMS portal.',
+        answers: { 'Which coding environment are you using?': 'Antigravity' },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as Roadmap;
+    assert.equal(validateContract(data), true);
+    assert.deepEqual(receivedAnswers, { 'Which coding environment are you using?': 'Antigravity' });
+    assert.ok(Array.isArray(data.clarifyingQuestions) && data.clarifyingQuestions.length >= 1);
+    const webPlan = data.plans[1];
+    assert.ok(webPlan.stages[0].ideOptions && webPlan.stages[0].ideOptions.length === 3);
+    assert.ok(webPlan.stages[1].designPalettes && webPlan.stages[1].designPalettes.length === 2);
+    assert.ok(webPlan.stages[2].credentials && webPlan.stages[2].credentials.length === 2);
+    assert.equal(webPlan.stages[0].tools[0].costStatus, 'free_local');
+  });
+});

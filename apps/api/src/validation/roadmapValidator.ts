@@ -5,7 +5,17 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020Import from 'ajv/dist/2020.js';
 import addFormatsImport from 'ajv-formats';
 import { enrichTool } from '../catalog/tools.js';
-import type { Plan, RawProviderRoadmap, Roadmap, Stage, Tool } from '../types.js';
+import type {
+  ClarifyingQuestion,
+  CredentialRequirement,
+  DesignPalette,
+  IdeOption,
+  Plan,
+  RawProviderRoadmap,
+  Roadmap,
+  Stage,
+  Tool,
+} from '../types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RELATIVE_SCHEMA_PATH = path.resolve(__dirname, '../../../../contracts/roadmap-v1.schema.json');
@@ -14,14 +24,18 @@ const SCHEMA_PATH = fs.existsSync(RELATIVE_SCHEMA_PATH) ? RELATIVE_SCHEMA_PATH :
 
 const schemaJson = JSON.parse(fs.readFileSync(SCHEMA_PATH, 'utf8'));
 
-const Ajv2020 = (Ajv2020Import as unknown as { default?: typeof Ajv2020Import.default }).default ?? (Ajv2020Import as unknown as typeof Ajv2020Import.default);
-const addFormats = (addFormatsImport as unknown as { default?: typeof addFormatsImport.default }).default ?? (addFormatsImport as unknown as typeof addFormatsImport.default);
+const Ajv2020 =
+  (Ajv2020Import as unknown as { default?: typeof Ajv2020Import.default }).default ??
+  (Ajv2020Import as unknown as typeof Ajv2020Import.default);
+const addFormats =
+  (addFormatsImport as unknown as { default?: typeof addFormatsImport.default }).default ??
+  (addFormatsImport as unknown as typeof addFormatsImport.default);
 
 const ajv = new Ajv2020({ allErrors: true });
 addFormats(ajv);
 
 const validateRoadmapSchema = ajv.compile<Roadmap>(schemaJson);
-const validateRequestSchema = ajv.compile<{ idea: string }>({
+const validateRequestSchema = ajv.compile<{ idea: string; answers?: Record<string, string> }>({
   $schema: schemaJson.$schema,
   ...schemaJson.$defs.request,
   $defs: schemaJson.$defs,
@@ -30,6 +44,7 @@ const validateRequestSchema = ajv.compile<{ idea: string }>({
 export interface RequestValidationResult {
   ok: boolean;
   idea?: string;
+  answers?: Record<string, string>;
   message?: string;
 }
 
@@ -40,8 +55,9 @@ export function validateRoadmapRequest(body: unknown): RequestValidationResult {
 
   const record = body as Record<string, unknown>;
   const keys = Object.keys(record);
-  if (keys.length !== 1 || keys[0] !== 'idea' || typeof record.idea !== 'string') {
-    return { ok: false, message: 'Request body must contain only a string "idea" field.' };
+  const allowedKeys = keys.every((k) => k === 'idea' || k === 'answers');
+  if (!allowedKeys || typeof record.idea !== 'string') {
+    return { ok: false, message: 'Request body must contain a string "idea" field.' };
   }
 
   const trimmed = record.idea.trim();
@@ -53,7 +69,28 @@ export function validateRoadmapRequest(body: unknown): RequestValidationResult {
     };
   }
 
-  const normalized = { idea: trimmed };
+  let normalizedAnswers: Record<string, string> | undefined;
+  if (record.answers !== undefined) {
+    if (!record.answers || typeof record.answers !== 'object' || Array.isArray(record.answers)) {
+      return { ok: false, message: 'Optional "answers" must be a key-value map of strings.' };
+    }
+    normalizedAnswers = {};
+    for (const [k, v] of Object.entries(record.answers as Record<string, unknown>)) {
+      if (typeof v !== 'string') {
+        return { ok: false, message: 'All clarifying answers must be strings.' };
+      }
+      const cleanVal = v.trim();
+      if (cleanVal.length > 0) {
+        normalizedAnswers[k] = cleanVal;
+      }
+    }
+  }
+
+  const normalized: { idea: string; answers?: Record<string, string> } = { idea: trimmed };
+  if (normalizedAnswers && Object.keys(normalizedAnswers).length > 0) {
+    normalized.answers = normalizedAnswers;
+  }
+
   if (!validateRequestSchema(normalized)) {
     return {
       ok: false,
@@ -61,7 +98,7 @@ export function validateRoadmapRequest(body: unknown): RequestValidationResult {
     };
   }
 
-  return { ok: true, idea: trimmed };
+  return { ok: true, idea: trimmed, answers: normalized.answers };
 }
 
 function toUrlSafeSlug(text: string, fallback: string): string {
@@ -84,6 +121,93 @@ function normalizeForComparison(text: string): string {
 function cleanPlainText(text: unknown): string {
   if (typeof text !== 'string') return '';
   return text.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+function sanitizeIdeOptions(raw?: IdeOption[]): IdeOption[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned = raw
+    .slice(0, 4)
+    .map((item) => ({
+      name: cleanPlainText(item?.name),
+      bestFor: cleanPlainText(item?.bestFor),
+      setupSteps: Array.isArray(item?.setupSteps)
+        ? item.setupSteps.map(cleanPlainText).filter(Boolean).slice(0, 6)
+        : [],
+    }))
+    .filter((item) => item.name.length > 0 && item.bestFor.length > 0 && item.setupSteps.length > 0);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizePalettes(raw?: DesignPalette[]): DesignPalette[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned = raw
+    .slice(0, 4)
+    .filter(
+      (p) =>
+        p &&
+        p.colors &&
+        HEX_COLOR.test(p.colors.background) &&
+        HEX_COLOR.test(p.colors.surface) &&
+        HEX_COLOR.test(p.colors.primary) &&
+        HEX_COLOR.test(p.colors.accent) &&
+        HEX_COLOR.test(p.colors.text)
+    )
+    .map((p) => ({
+      name: cleanPlainText(p.name),
+      rationale: cleanPlainText(p.rationale),
+      fontPair: cleanPlainText(p.fontPair) || 'Inter + System Sans',
+      colors: {
+        background: p.colors.background,
+        surface: p.colors.surface,
+        primary: p.colors.primary,
+        accent: p.colors.accent,
+        text: p.colors.text,
+      },
+    }))
+    .filter((p) => p.name.length > 0 && p.rationale.length > 0);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeCredentials(raw?: CredentialRequirement[]): CredentialRequirement[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned = raw
+    .slice(0, 6)
+    .map((c) => ({
+      envVar: cleanPlainText(c?.envVar)
+        .toUpperCase()
+        .replace(/[^A-Z0-9_]/g, '_'),
+      provider: cleanPlainText(c?.provider),
+      howToGet: cleanPlainText(c?.howToGet),
+      required: Boolean(c?.required),
+    }))
+    .filter((c) => /^[A-Z0-9_]+$/.test(c.envVar) && c.provider.length > 0 && c.howToGet.length > 0);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeChecklist(raw?: string[]): string[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned = raw.map(cleanPlainText).filter(Boolean).slice(0, 8);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeClarifyingQuestions(
+  raw?: Array<{ question: string; options: string[] }>
+): ClarifyingQuestion[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned: ClarifyingQuestion[] = [];
+  for (let i = 0; i < Math.min(raw.length, 4); i++) {
+    const q = raw[i];
+    const question = cleanPlainText(q?.question);
+    const options = Array.isArray(q?.options)
+      ? q.options.map(cleanPlainText).filter(Boolean).slice(0, 5)
+      : [];
+    if (question.length > 0 && options.length >= 2) {
+      cleaned.push({ id: `q-${i + 1}`, question, options });
+    }
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 export interface BuildAndValidateResult {
@@ -150,7 +274,7 @@ export function buildAndValidateRoadmap(
         }
       }
 
-      return {
+      const stage: Stage = {
         id: `step-${stageIndex + 1}`,
         title: cleanPlainText(rawStage.title),
         action: cleanPlainText(rawStage.action),
@@ -158,6 +282,20 @@ export function buildAndValidateRoadmap(
         doneWhen: cleanPlainText(rawStage.doneWhen),
         tools,
       };
+
+      const ideOptions = sanitizeIdeOptions(rawStage.ideOptions);
+      if (ideOptions) stage.ideOptions = ideOptions;
+
+      const designPalettes = sanitizePalettes(rawStage.designPalettes);
+      if (designPalettes) stage.designPalettes = designPalettes;
+
+      const credentials = sanitizeCredentials(rawStage.credentials);
+      if (credentials) stage.credentials = credentials;
+
+      const checklist = sanitizeChecklist(rawStage.checklist);
+      if (checklist) stage.checklist = checklist;
+
+      return stage;
     });
 
     return {
@@ -178,6 +316,11 @@ export function buildAndValidateRoadmap(
     idea: trimmedIdea,
     plans,
   };
+
+  const clarifyingQuestions = sanitizeClarifyingQuestions(raw.clarifyingQuestions);
+  if (clarifyingQuestions) {
+    roadmap.clarifyingQuestions = clarifyingQuestions;
+  }
 
   // 1. JSON Schema validation against authoritative contract
   if (!validateRoadmapSchema(roadmap)) {

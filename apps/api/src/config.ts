@@ -47,7 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     geminiApiKey,
     geminiModel: (env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite').trim(),
     requestTimeoutMs: parsePositiveInt(env.REQUEST_TIMEOUT_MS, 45_000),
-    maxOutputTokens: parsePositiveInt(env.MAX_OUTPUT_TOKENS, 4096),
+    maxOutputTokens: parsePositiveInt(env.MAX_OUTPUT_TOKENS, 8192),
     maxBodyBytes: parsePositiveInt(env.MAX_BODY_BYTES, 16_384),
     rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
     rateLimitMaxRequests: parsePositiveInt(env.RATE_LIMIT_MAX_REQUESTS, 10),

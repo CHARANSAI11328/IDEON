@@ -9,6 +9,38 @@ export interface Tool {
   checkedAt: string | null;
 }
 
+export interface IdeOption {
+  name: string;
+  bestFor: string;
+  setupSteps: string[];
+}
+
+export interface DesignPalette {
+  name: string;
+  rationale: string;
+  fontPair: string;
+  colors: {
+    background: string;
+    surface: string;
+    primary: string;
+    accent: string;
+    text: string;
+  };
+}
+
+export interface CredentialRequirement {
+  envVar: string;
+  provider: string;
+  howToGet: string;
+  required: boolean;
+}
+
+export interface ClarifyingQuestion {
+  id: string;
+  question: string;
+  options: string[];
+}
+
 export interface Stage {
   id: string;
   title: string;
@@ -16,6 +48,10 @@ export interface Stage {
   why: string;
   doneWhen: string;
   tools: Tool[];
+  ideOptions?: IdeOption[];
+  designPalettes?: DesignPalette[];
+  credentials?: CredentialRequirement[];
+  checklist?: string[];
 }
 
 export interface Plan {
@@ -33,6 +69,7 @@ export interface Roadmap {
   id: string;
   title: string;
   idea: string;
+  clarifyingQuestions?: ClarifyingQuestion[];
   plans: Plan[];
 }
 
@@ -57,6 +94,10 @@ export interface RawProviderStage {
   why: string;
   doneWhen: string;
   toolNames: string[];
+  ideOptions?: IdeOption[];
+  designPalettes?: DesignPalette[];
+  credentials?: CredentialRequirement[];
+  checklist?: string[];
 }
 
 export interface RawProviderPlan {
@@ -71,6 +112,7 @@ export interface RawProviderPlan {
 export interface RawProviderRoadmap {
   refusalReason?: string | null;
   title: string;
+  clarifyingQuestions?: Array<{ question: string; options: string[] }>;
   plans: RawProviderPlan[];
 }
 

@@ -39,3 +39,38 @@ export function rememberStage(id: string, planId: string, stageId: string) {
 export function rememberedStage(id: string, planId: string) {
   return read('stage:' + id + ':' + planId)
 }
+
+export function loadDraft(): string {
+  try {
+    return sessionStorage.getItem(prefix + 'draft-idea') ?? ''
+  } catch { return '' }
+}
+
+export function saveDraft(idea: string) {
+  try {
+    if (idea) sessionStorage.setItem(prefix + 'draft-idea', idea)
+    else sessionStorage.removeItem(prefix + 'draft-idea')
+  } catch { /* ignore */ }
+}
+
+export function clearDraft() {
+  try { sessionStorage.removeItem(prefix + 'draft-idea') } catch { /* ignore */ }
+}
+
+export function loadSelectedPalette(roadmapId: string): string | null {
+  const value = read('palette:' + roadmapId)
+  return typeof value === 'string' ? value : null
+}
+
+export function saveSelectedPalette(roadmapId: string, paletteName: string) {
+  write('palette:' + roadmapId, paletteName)
+}
+
+export function loadChecklist(roadmapId: string, planId: string, stageId: string): Record<string, boolean> {
+  const value = read('checklist:' + roadmapId + ':' + planId + ':' + stageId)
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, boolean>) : {}
+}
+
+export function saveChecklist(roadmapId: string, planId: string, stageId: string, state: Record<string, boolean>) {
+  write('checklist:' + roadmapId + ':' + planId + ':' + stageId, state)
+}

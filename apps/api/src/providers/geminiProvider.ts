@@ -50,7 +50,7 @@ export class GeminiProvider implements AIProvider {
 
   async generateRoadmap(params: GenerateRoadmapParams): Promise<ProviderResult> {
     const client = this.getClient();
-    const userPrompt = buildUserPrompt(params.idea, params.repairHint);
+    const userPrompt = buildUserPrompt(params.idea, params.repairHint, params.answers);
 
     try {
       const response = await client.models.generateContent({

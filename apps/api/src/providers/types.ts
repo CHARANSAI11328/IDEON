@@ -4,6 +4,7 @@ export interface GenerateRoadmapParams {
   idea: string;
   signal: AbortSignal;
   repairHint?: string;
+  answers?: Record<string, string>;
 }
 
 export interface AIProvider {

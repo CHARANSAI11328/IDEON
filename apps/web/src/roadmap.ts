@@ -9,12 +9,29 @@ export type Tool = {
   sourceUrl: string | null
   checkedAt: string | null
 }
-export type Stage = { id: string; title: string; action: string; why: string; doneWhen: string; tools: Tool[] }
+export type IdeOption = { name: string; bestFor: string; setupSteps: string[] }
+export type DesignPalette = {
+  name: string
+  rationale: string
+  fontPair: string
+  colors: { background: string; surface: string; primary: string; accent: string; text: string }
+}
+export type CredentialRequirement = { envVar: string; provider: string; howToGet: string; required: boolean }
+export type ClarifyingQuestion = { id: string; question: string; options: string[] }
+
+export type Stage = {
+  id: string; title: string; action: string; why: string; doneWhen: string; tools: Tool[]
+  ideOptions?: IdeOption[]; designPalettes?: DesignPalette[]
+  credentials?: CredentialRequirement[]; checklist?: string[]
+}
 export type Plan = {
   id: string; name: string; summary: string; tradeoff: string
   difficulty: 'beginner' | 'intermediate' | 'advanced'; costSummary: string; stages: Stage[]
 }
-export type Roadmap = { version: '1'; id: string; title: string; idea: string; plans: Plan[] }
+export type Roadmap = {
+  version: '1'; id: string; title: string; idea: string
+  clarifyingQuestions?: ClarifyingQuestion[]; plans: Plan[]
+}
 
 const ajv = new Ajv2020()
 addFormats(ajv)
@@ -36,15 +53,16 @@ export const errors: Record<number, string> = {
 export const fixtureMode = import.meta.env.DEV && import.meta.env.VITE_IDEON_DEV_FIXTURE === 'true'
 export const offlineMessage = 'You’re offline. Reconnect to generate plans. Saved plans are still available.'
 
-export async function generate(idea: string): Promise<Roadmap> {
+export async function generate(idea: string, answers?: Record<string, string>): Promise<Roadmap> {
   if (fixtureMode) return (await import('./fixture')).makeFixture(idea)
   if (!navigator.onLine) throw new Error(offlineMessage)
   const base = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
   let response: Response
   try {
+    const payload = answers && Object.keys(answers).length > 0 ? { idea, answers } : { idea }
     response = await fetch(base + '/api/v1/roadmaps', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idea }), cache: 'no-store', signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify(payload), cache: 'no-store', signal: AbortSignal.timeout(60_000),
     })
   } catch (error) {
     throw new Error(!navigator.onLine ? offlineMessage :
