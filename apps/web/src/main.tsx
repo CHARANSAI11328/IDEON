@@ -204,9 +204,9 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
       <ol className="flow" key={plan.id}>
         <li><span className="node terminal mint">Start</span></li>
         {plan.stages.map((stage, step) => <li key={stage.id}>
-          <Arrow delay={step * 80}/>
+          <Arrow delay={step * 170}/>
           <Link id={'stage-' + stage.id} className={'node process ' + tones[step % tones.length]}
-            style={{ animationDelay: step * 80 + 65 + 'ms' }}
+            style={{ animationDelay: step * 170 + 80 + 'ms' }}
             to={stagePath(roadmap.id, plan.id, stage.id)} state={{ fromChart: true, chartKey: location.key, trigger: stage.id, saved: location.state?.saved }}>
             <BoxOutline/>
             <span className="process-copy"><small>Step {step + 1}{last === stage.id && ' · Last opened'}</small>{stage.title}</span>
@@ -215,7 +215,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
             </svg>
           </Link>
         </li>)}
-        <li><Arrow delay={plan.stages.length * 80}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 80 + 65 + 'ms' }}>Finish</span></li>
+        <li><Arrow delay={plan.stages.length * 170}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 170 + 80 + 'ms' }}>Finish</span></li>
       </ol></section></div>
   </>
 }
