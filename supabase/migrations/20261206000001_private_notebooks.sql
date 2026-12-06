@@ -153,3 +153,7 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- 6. Ensure authenticated role has table privileges (RLS still enforces per-user ownership)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.profiles, public.projects, public.user_drafts to authenticated;

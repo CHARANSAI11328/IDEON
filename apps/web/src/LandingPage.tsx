@@ -2,10 +2,12 @@ import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import notebook from './notebook.png'
 import { useNotebook } from './notebookStore'
+import { usePwaInstall } from './pwa'
 import { Arrow, BoxOutline, tones } from './shared'
 
 export default function LandingPage() {
   const { authReady, user, profile } = useNotebook()
+  const { canInstall, installApp } = usePwaInstall()
 
   return (
     <main className="landing" tabIndex={-1}>
@@ -45,6 +47,11 @@ export default function LandingPage() {
                   Log in
                 </Link>
               </>
+            )}
+            {canInstall && (
+              <button type="button" className="cta-secondary" onClick={() => void installApp()}>
+                Install app
+              </button>
             )}
           </div>
         </div>

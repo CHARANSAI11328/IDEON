@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useNotebook } from './notebookStore'
 import { formatPageNumber } from './pageRegistry'
+import { usePwaInstall } from './pwa'
 import { Masthead, PageControls } from './shared'
 import { clearLocalRoadmaps, listLocalRoadmaps } from './storage'
 
@@ -15,11 +16,16 @@ export default function NotebookIndexPage() {
     registry,
     importProjects,
     deleteProject,
+    updateProfile,
     signOut,
   } = useNotebook()
   const navigate = useNavigate()
+  const { canInstall, installed, installApp } = usePwaInstall()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState('')
+  const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({})
   const [dismissedImport, setDismissedImport] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importMessage, setImportMessage] = useState('')
@@ -37,14 +43,19 @@ export default function NotebookIndexPage() {
     'Your'
   const ownerHeading = `${ownerName.toUpperCase()}’S PROJECT NOTEBOOK`
 
-  const continueTarget = useMemo(() => {
+  const continueEntry = useMemo(() => {
     const savedPath = profile?.last_opened_path
     if (savedPath && savedPath !== '/notebook' && savedPath.startsWith('/roadmaps/')) {
-      const exists = registry.pages.some((p) => p.path === savedPath)
-      if (exists) return savedPath
+      const found = registry.pages.find((p) => p.path === savedPath)
+      if (found) return found
     }
     if (registry.indexProjects.length > 0) {
-      return registry.indexProjects[0].overviewPath
+      const first = registry.indexProjects[0]
+      return {
+        path: first.overviewPath,
+        pageNumber: first.pageNumber,
+        label: first.title,
+      }
     }
     return null
   }, [profile?.last_opened_path, registry])
@@ -69,9 +80,20 @@ export default function NotebookIndexPage() {
     }
   }
 
+  async function handleSaveName() {
+    const trimmed = nameInput.trim()
+    if (!trimmed) return
+    await updateProfile({ displayName: trimmed })
+    setEditingName(false)
+  }
+
   async function handleSignOut() {
     await signOut()
     navigate('/', { replace: true })
+  }
+
+  function toggleProjectStages(id: string) {
+    setExpandedProjects((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
   return (
@@ -83,48 +105,86 @@ export default function NotebookIndexPage() {
           <Link className="nav-link" to="/">
             ← Cover
           </Link>
-          <div className="account-menu-wrap">
-            <button
-              type="button"
-              className="account-pill"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              {ownerName} ▾
-            </button>
-            {menuOpen && (
-              <div className="account-dropdown" role="menu">
-                <p className="small">
-                  <strong>{ownerName}</strong>
-                  <br />
-                  {profile?.email ?? user?.email}
-                </p>
-                <button type="button" onClick={handleSignOut}>
-                  Log out
-                </button>
-              </div>
+          <div className="topbar-actions">
+            {canInstall && (
+              <button type="button" className="install-pill" onClick={() => void installApp()}>
+                Install app
+              </button>
             )}
+            <div className="account-menu-wrap">
+              <button
+                type="button"
+                className="account-pill"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                {ownerName} ▾
+              </button>
+              {menuOpen && (
+                <div className="account-dropdown" role="menu">
+                  <p className="small">
+                    <strong>{ownerName}</strong>
+                    <br />
+                    {profile?.email ?? user?.email}
+                  </p>
+                  {editingName ? (
+                    <div className="name-edit-row">
+                      <input
+                        type="text"
+                        value={nameInput}
+                        placeholder="Your name"
+                        onChange={(e) => setNameInput(e.target.value)}
+                      />
+                      <button type="button" className="primary" onClick={handleSaveName}>
+                        Save
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNameInput(ownerName)
+                        setEditingName(true)
+                      }}
+                    >
+                      Rename notebook
+                    </button>
+                  )}
+                  {installed && <span className="small">Installed as app</span>}
+                  <button type="button" onClick={handleSignOut}>
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <header className="page-heading">
-          <p className="overline">Personal Contents</p>
+        <header className="page-heading notebook-owner-header">
+          <p className="overline">
+            Personal Notebook · {projects.length}{' '}
+            {projects.length === 1 ? 'project' : 'projects'} · {registry.pages.length} pages
+          </p>
           <h1>
             <mark>{ownerHeading}</mark>
           </h1>
-          <p className="small">
-            All of your project plans, approaches, and stage checklists live in this private
-            notebook.
+          <p className="notebook-subtitle">
+            Everything you plan stays private to your account—with numbered pages, tool notes,
+            and saved checklists.
           </p>
         </header>
 
-        <div className="index-actions">
-          <Link className="cta-primary" to="/notebook/new">
-            + New project
+        <div className="index-actions-grid">
+          <Link className="action-card primary-card" to="/notebook/new">
+            <strong>+ New project</strong>
+            <span>Turn a fresh idea into 3 build approaches</span>
           </Link>
-          {continueTarget && (
-            <Link className="cta-secondary" to={continueTarget}>
-              Continue reading →
+          {continueEntry && (
+            <Link className="action-card" to={continueEntry.path}>
+              <strong>Continue reading →</strong>
+              <span>
+                {continueEntry.label} · p. {formatPageNumber(continueEntry.pageNumber)}
+              </span>
             </Link>
           )}
         </div>
@@ -160,21 +220,17 @@ export default function NotebookIndexPage() {
           </p>
         )}
 
-        <div className="index-legend">
-          <p className="small">
-            Click any project, approach, or stage in the Contents list to turn directly to its
-            numbered page.
-          </p>
-        </div>
-
         <PageControls currentPath="/notebook" pageNumber={1} />
       </div>
 
       <div className="leaf">
         <Masthead />
-        <h2 className="contents-heading">
-          <mark className="pink">Contents</mark>
-        </h2>
+        <div className="contents-header-row">
+          <h2 className="contents-heading">
+            <mark className="pink">Contents</mark>
+          </h2>
+          <span className="small">Click any title to turn to its page</span>
+        </div>
 
         {notebookLoading && projects.length === 0 ? (
           <p role="status" className="loading-status">
@@ -193,55 +249,70 @@ export default function NotebookIndexPage() {
           </div>
         ) : (
           <ol className="contents-list">
-            {registry.indexProjects.map((project) => (
-              <li key={project.clientRoadmapId} className="contents-project">
-                <div className="index-row project-row">
-                  <Link to={project.overviewPath}>
-                    <strong>
-                      {project.projectNumber} {project.title}
-                    </strong>
-                  </Link>
-                  <span className="index-dots" aria-hidden="true" />
-                  <span className="page-ref">{formatPageNumber(project.pageNumber)}</span>
-                  <button
-                    type="button"
-                    className="delete-project-btn"
-                    title={`Remove ${project.title}`}
-                    aria-label={`Remove ${project.title}`}
-                    onClick={() => {
-                      if (window.confirm(`Remove "${project.title}" from your notebook?`)) {
-                        void deleteProject(project.clientRoadmapId)
-                      }
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
+            {registry.indexProjects.map((project, idx) => {
+              const showStages = expandedProjects[project.clientRoadmapId] ?? idx === 0
+              return (
+                <li key={project.clientRoadmapId} className="contents-project-card">
+                  <div className="index-row project-row">
+                    <Link to={project.overviewPath}>
+                      <strong>
+                        {project.projectNumber} {project.title}
+                      </strong>
+                    </Link>
+                    <span className="index-dots" aria-hidden="true" />
+                    <span className="page-ref">p. {formatPageNumber(project.pageNumber)}</span>
+                    <button
+                      type="button"
+                      className="toggle-stages-btn"
+                      aria-expanded={showStages}
+                      onClick={() => toggleProjectStages(project.clientRoadmapId)}
+                    >
+                      {showStages ? 'Hide' : 'Stages'}
+                    </button>
+                    <button
+                      type="button"
+                      className="delete-project-btn"
+                      title={`Remove ${project.title}`}
+                      aria-label={`Remove ${project.title}`}
+                      onClick={() => {
+                        if (window.confirm(`Remove "${project.title}" from your notebook?`)) {
+                          void deleteProject(project.clientRoadmapId)
+                        }
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
 
-                <ul className="contents-plans">
-                  {project.plans.map((plan, pIdx) => (
-                    <li key={plan.planId}>
-                      <div className="index-row plan-row">
-                        <Link to={plan.path}>
-                          Approach {pIdx + 1}: {plan.name}
-                        </Link>
-                        <span className="index-dots" aria-hidden="true" />
-                        <span className="page-ref">{formatPageNumber(plan.pageNumber)}</span>
-                      </div>
-                      <ul className="contents-stages">
-                        {plan.stages.map((stage) => (
-                          <li key={stage.path} className="index-row stage-row">
-                            <Link to={stage.path}>{stage.title}</Link>
-                            <span className="index-dots" aria-hidden="true" />
-                            <span className="page-ref">{formatPageNumber(stage.pageNumber)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+                  <ul className="contents-plans">
+                    {project.plans.map((plan, pIdx) => (
+                      <li key={plan.planId}>
+                        <div className="index-row plan-row">
+                          <Link to={plan.path}>
+                            Approach {pIdx + 1}: {plan.name}
+                          </Link>
+                          <span className="index-dots" aria-hidden="true" />
+                          <span className="page-ref">{formatPageNumber(plan.pageNumber)}</span>
+                        </div>
+                        {showStages && (
+                          <ul className="contents-stages">
+                            {plan.stages.map((stage) => (
+                              <li key={stage.path} className="index-row stage-row">
+                                <Link to={stage.path}>{stage.title}</Link>
+                                <span className="index-dots" aria-hidden="true" />
+                                <span className="page-ref">
+                                  {formatPageNumber(stage.pageNumber)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              )
+            })}
           </ol>
         )}
 

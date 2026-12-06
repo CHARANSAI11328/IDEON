@@ -161,8 +161,8 @@ export default function AuthPage() {
       return
     }
     const cleanOtp = otp.trim()
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      setError('Enter the 6-digit code from your email.')
+    if (!/^\d{6,10}$/.test(cleanOtp)) {
+      setError('Enter the verification code from your email (6 to 10 digits).')
       return
     }
     setBusy(true)
@@ -241,8 +241,8 @@ export default function AuthPage() {
       return
     }
     const cleanOtp = otp.trim()
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      setError('Enter the 6-digit recovery code from your email.')
+    if (!/^\d{6,10}$/.test(cleanOtp)) {
+      setError('Enter the recovery code from your email (6 to 10 digits).')
       return
     }
     setBusy(true)
@@ -445,7 +445,7 @@ export default function AuthPage() {
 
         {mode === 'verify-signup' && (
           <form className="auth-form" onSubmit={handleVerifySignupOtp}>
-            <h2>Enter 6-digit verification code</h2>
+            <h2>Enter verification code</h2>
             <p className="small">
               Sent to <strong>{email}</strong>
             </p>
@@ -454,11 +454,12 @@ export default function AuthPage() {
               <input
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                placeholder="123456"
+                pattern="[0-9]{6,10}"
+                minLength={6}
+                maxLength={10}
+                placeholder="Enter code"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 required
               />
             </label>
@@ -520,20 +521,21 @@ export default function AuthPage() {
 
         {mode === 'verify-recovery' && (
           <form className="auth-form" onSubmit={handleVerifyRecoveryOtp}>
-            <h2>Enter recovery OTP</h2>
+            <h2>Enter recovery code</h2>
             <p className="small">
-              Enter the 6-digit code sent to <strong>{email}</strong>.
+              Enter the code sent to <strong>{email}</strong>.
             </p>
             <label>
-              6-digit recovery code
+              Recovery code
               <input
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                placeholder="123456"
+                pattern="[0-9]{6,10}"
+                minLength={6}
+                maxLength={10}
+                placeholder="Enter code"
                 value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 required
               />
             </label>
