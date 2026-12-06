@@ -403,3 +403,9 @@ html[data-jump=far]::view-transition-new(landing){animation-duration:180ms!impor
 .contents-plans{padding-left:14px;margin-top:8px;gap:6px}
 .plan-row{font-size:.96rem}
 .stage-row{font-size:.9rem;color:var(--muted)}
+.password-field{display:flex;gap:8px;align-items:center}
+.password-field input{flex:1;min-width:0}
+.toggle-pw-btn{
+  background:var(--paper);border:1.5px solid #657fa9;border-radius:6px;
+  padding:8px 12px;min-height:44px;font-size:.86rem;font-weight:700
+}

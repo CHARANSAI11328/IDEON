@@ -29,6 +29,8 @@ export default function AuthPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [otp, setOtp] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -37,7 +39,7 @@ export default function AuthPage() {
   const [attempts, setAttempts] = useState(0)
 
   useEffect(() => {
-    if (user && mode !== 'reset-password') {
+    if (user && mode !== 'verify-recovery' && mode !== 'reset-password') {
       navigate('/notebook', { replace: true })
     }
   }, [user, mode, navigate])
@@ -272,20 +274,26 @@ export default function AuthPage() {
       setError('New password must be at least 8 characters.')
       return
     }
+    if (newPassword !== confirmNewPassword) {
+      setError('Passwords do not match. Re-enter the same new password.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const { error: updErr } = await supabase.auth.updateUser({ password: newPassword })
-      if (updErr) {
-        setError(updErr.message)
+      const { data, error: updErr } = await supabase.auth.updateUser({ password: newPassword })
+      if (updErr || !data.user) {
+        setError(updErr?.message ?? 'Could not update password. Request a fresh recovery code.')
         return
       }
       await supabase.auth.signOut({ scope: 'global' })
       setPassword('')
       setNewPassword('')
+      setConfirmNewPassword('')
       setOtp('')
+      setShowPassword(false)
       setMode('login')
-      setNotice('Password updated and previous sessions signed out. Please log in.')
+      setNotice('Password updated and previous sessions signed out. Please log in with your new password.')
     } finally {
       setBusy(false)
     }
@@ -369,13 +377,22 @@ export default function AuthPage() {
             </label>
             <label>
               Password
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="password-field">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="toggle-pw-btn"
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </label>
             <div className="form-actions">
               <button type="submit" className="primary" disabled={busy}>
@@ -561,14 +578,37 @@ export default function AuthPage() {
         {mode === 'reset-password' && (
           <form className="auth-form" onSubmit={handleSetNewPassword}>
             <h2>Set a new password</h2>
+            <p className="small">
+              Updating password for <strong>{email}</strong>
+            </p>
             <label>
               New password (8+ characters)
+              <div className="password-field">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="toggle-pw-btn"
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </label>
+            <label>
+              Confirm new password
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
                 required
               />
             </label>
