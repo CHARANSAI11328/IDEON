@@ -1,10 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useNotebook } from './notebookStore'
 import { errors, generate, type DesignPalette, type Roadmap } from './roadmap'
 import {
-  Arrow,
-  BoxOutline,
   chartPath,
   costLabels,
   Masthead,
@@ -13,7 +11,6 @@ import {
   PageControls,
   returnTargets,
   stagePath,
-  tones,
 } from './shared'
 import {
   loadChecklist,
@@ -25,6 +22,13 @@ import {
   saveRoadmap,
   saveSelectedPalette,
 } from './storage'
+import WorkflowCanvas from './WorkflowCanvas'
+import {
+  buildWorkflowFromRoadmap,
+  parseSavedPositions,
+  type NodePositionMap,
+  type WorkflowNode,
+} from './workflow'
 
 export default function RoadmapPage({ detail = false }: { detail?: boolean }) {
   const { id, planId, stageId } = useParams()
@@ -55,6 +59,19 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [refining, setRefining] = useState(false)
   const [refineError, setRefineError] = useState('')
+  const [fullscreen, setFullscreen] = useState(false)
+  const [localPositions, setLocalPositions] = useState<NodePositionMap>(() =>
+    parseSavedPositions(cloudProject?.remembered_stages)
+  )
+
+  useEffect(() => {
+    setLocalPositions(parseSavedPositions(cloudProject?.remembered_stages))
+  }, [cloudProject?.remembered_stages])
+
+  const graph = useMemo(
+    () => buildWorkflowFromRoadmap(roadmap, localPositions),
+    [roadmap, localPositions]
+  )
 
   useEffect(() => {
     if (!user) return
@@ -90,24 +107,73 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
     }
   }
 
+  function handleSelectBranch(branchId: string) {
+    if (branchId === plan.id) return
+    navigate(chartPath(roadmap.id, branchId), {
+      replace: true,
+      state: { switchPlan: true, saved: location.state?.saved },
+    })
+  }
+
+  function handleOpenNode(node: WorkflowNode) {
+    if (node.stage && node.planId) {
+      navigate(stagePath(roadmap.id, node.planId, node.stage.id), {
+        state: {
+          fromChart: true,
+          chartKey: location.key,
+          trigger: node.stage.id,
+          saved: location.state?.saved,
+        },
+      })
+      return
+    }
+    if (node.id === 'node-decision-approach') {
+      const nextPlan = roadmap.plans[(index + 1) % roadmap.plans.length]
+      if (nextPlan) handleSelectBranch(nextPlan.id)
+    }
+  }
+
+  function handlePositionsChange(positions: NodePositionMap) {
+    setLocalPositions(positions)
+    if (user && cloudProject) {
+      void updateProject(roadmap.id, {
+        rememberedStages: {
+          ...(cloudProject.remembered_stages ?? {}),
+          __positions: positions as unknown as string,
+        },
+      })
+    }
+  }
+
+  function handleResetLayout() {
+    setLocalPositions({})
+    if (user && cloudProject) {
+      const nextRemembered = { ...(cloudProject.remembered_stages ?? {}) }
+      delete (nextRemembered as Record<string, unknown>).__positions
+      void updateProject(roadmap.id, { rememberedStages: nextRemembered })
+    }
+  }
+
   return <>
-    <div className="leaf"><Masthead/><NotebookLink/>
+    <div className="leaf workflow-sidebar"><Masthead/><NotebookLink/>
     <header className="page-heading">
-      <p className="overline">Project roadmap {roadmap.id.startsWith('fixture-') && <mark className="pink">Development fixture</mark>}</p>
+      <p className="overline">Project workflow {roadmap.id.startsWith('fixture-') && <mark className="pink">Development fixture</mark>}</p>
       <h1 ref={heading} tabIndex={-1}>{roadmap.title}</h1>
       <p className="project-idea">{roadmap.idea}</p>
       {location.state?.saved === false && <p role="status" className="problem">Browser storage is unavailable. This roadmap is available until you close or reload this page.</p>}
     </header>
-    <nav className="choices" aria-label="Plan choices">
+    <nav className="branch-selector" aria-label="Branch options">
+      <p className="small"><strong>Choose path on canvas:</strong></p>
       {roadmap.plans.map((option, optionIndex) =>
         <Link key={option.id} to={chartPath(roadmap.id, option.id)} replace
           state={{ switchPlan: true, saved: location.state?.saved }}
-          aria-current={index === optionIndex ? 'page' : undefined} className={'choice ' + tones[optionIndex]}>
-          <span className="choice-number">Plan {optionIndex + 1}</span>
-          <strong>{option.name}</strong>
-          <span>{option.difficulty}</span>
-          <span><b>Cost</b> {option.costSummary}</span>
-          <span><b>Tradeoff</b> {option.tradeoff}</span>
+          aria-current={index === optionIndex ? 'page' : undefined}
+          className={'branch-pill' + (index === optionIndex ? ' active' : '')}>
+          <span className="branch-pill-head">
+            <strong>{option.name}</strong>
+            <span className="branch-badge">{option.difficulty}</span>
+          </span>
+          <span className="small">{option.summary}</span>
         </Link>)}
     </nav>
     {roadmap.clarifyingQuestions && roadmap.clarifyingQuestions.length > 0 && (
@@ -117,7 +183,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
         </button>
         {refineOpen && (
           <div className="refine-body">
-            <p className="small">Answer any of these to tailor the flowchart and regenerate:</p>
+            <p className="small">Answer any of these to tailor the workflow and regenerate:</p>
             {roadmap.clarifyingQuestions.map(q => (
               <fieldset key={q.id} className="refine-q">
                 <legend>{q.question}</legend>
@@ -144,25 +210,26 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
         )}
       </section>
     )}
-    </div><div className="leaf"><Masthead/><section aria-labelledby="chart-title" className="chart-section">
-      <h2 id="chart-title"><mark>Plan {index + 1} · {plan.name}</mark></h2>
-      <p>{plan.summary} Open a step for details.</p>
-      <ol className="flow" key={plan.id}>
-        <li><span className="node terminal mint">Start</span></li>
-        {plan.stages.map((stage, step) => <li key={stage.id}>
-          <Arrow delay={step * 210}/>
-          <Link id={'stage-' + stage.id} className={'node process ' + tones[step % tones.length]}
-            style={{ animationDelay: step * 210 + 90 + 'ms' }}
-            to={stagePath(roadmap.id, plan.id, stage.id)} state={{ fromChart: true, chartKey: location.key, trigger: stage.id, saved: location.state?.saved }}>
-            <BoxOutline/>
-            <span className="process-copy"><small>Step {step + 1}{last === stage.id && ' · Last opened'}</small>{stage.title}</span>
-            <svg className="detail-arrow" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path d="M4 12q7 .5 15-.5m-6-5 6 5-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </Link>
-        </li>)}
-        <li><Arrow delay={plan.stages.length * 210}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 210 + 90 + 'ms' }}>Finish</span></li>
-      </ol></section><PageControls currentPath={location.pathname}/></div>
+    <PageControls currentPath={location.pathname}/>
+    </div><div className="leaf workflow-main"><Masthead/><section aria-labelledby="chart-title" className="chart-section">
+      <div className="wf-header">
+        <div>
+          <h2 id="chart-title"><mark>Workflow · {plan.name}</mark></h2>
+          <p className="small">Drag nodes to arrange · Click any step to open its page · Click a branch label to switch paths</p>
+        </div>
+      </div>
+      <WorkflowCanvas
+        graph={graph}
+        activeBranchId={plan.id}
+        rememberedStageId={typeof last === 'string' ? last : null}
+        onSelectBranch={handleSelectBranch}
+        onOpenNode={handleOpenNode}
+        onPositionsChange={handlePositionsChange}
+        onResetLayout={handleResetLayout}
+        fullscreen={fullscreen}
+        onToggleFullscreen={() => setFullscreen(v => !v)}
+      />
+    </section></div>
   </>
 }
 
