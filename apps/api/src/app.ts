@@ -5,9 +5,11 @@ import helmet from 'helmet';
 import type { AppConfig } from './config.js';
 import { logRequest } from './logger.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
+import { createRequireAuth, type TokenVerifier } from './middleware/auth.js';
 import { GeminiProvider } from './providers/geminiProvider.js';
 import { MockProvider } from './providers/mockProvider.js';
 import type { AIProvider } from './providers/types.js';
+import { createNotebookRouter } from './routes/notebook.js';
 import { createRoadmapsHandler } from './routes/roadmaps.js';
 import type { ErrorResponse, TokenUsage } from './types.js';
 
@@ -15,6 +17,7 @@ export interface CreateAppOptions {
   provider?: AIProvider;
   disableLogging?: boolean;
   now?: () => number;
+  tokenVerifier?: TokenVerifier;
 }
 
 export function createProviderFromConfig(config: AppConfig): AIProvider {
@@ -72,12 +75,13 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}) {
         }
         callback(null, false);
       },
-      methods: ['GET', 'POST', 'OPTIONS'],
-      allowedHeaders: ['Content-Type'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
       maxAge: 600,
     })
   );
 
+  app.use('/api/v1/notebook', express.json({ limit: '512kb' }));
   app.use(express.json({ limit: config.maxBodyBytes }));
 
   // Handle malformed JSON or oversized payload in contract error format
@@ -117,6 +121,11 @@ export function createApp(config: AppConfig, options: CreateAppOptions = {}) {
   });
 
   app.post('/api/v1/roadmaps', rateLimiter, createRoadmapsHandler(config, provider));
+  app.use(
+    '/api/v1/notebook',
+    createRequireAuth(config, options.tokenVerifier),
+    createNotebookRouter()
+  );
 
   return app;
 }

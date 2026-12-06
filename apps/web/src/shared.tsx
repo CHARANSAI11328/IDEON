@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import { useNotebook } from './notebookStore'
+import { formatPageNumber } from './pageRegistry'
 import type { Tool } from './roadmap'
 
 export const chartPath = (id: string, planId: string) => '/roadmaps/' + id + '/plans/' + planId
@@ -32,11 +34,53 @@ export function Masthead() {
 }
 
 export function NotebookLink() {
-  return <Link className="nav-link" to="/notes">← IDEON notebook</Link>
+  return <Link className="nav-link" to="/notebook">← Contents</Link>
+}
+
+export function PageControls({
+  currentPath,
+  pageNumber,
+  hidePrev = false,
+}: {
+  currentPath: string
+  pageNumber?: number
+  hidePrev?: boolean
+}) {
+  const { registry } = useNotebook()
+  const resolvedPage = pageNumber ?? registry.getPageNumber(currentPath)
+  const { prev, next } = registry.getAdjacentPages(currentPath)
+
+  return (
+    <nav className="page-controls" aria-label="Notebook page navigation">
+      <div className="page-controls-links">
+        {!hidePrev && prev ? (
+          <Link className="nav-link" to={prev.path}>
+            ← p. {formatPageNumber(prev.pageNumber)}
+          </Link>
+        ) : (
+          <span className="small" aria-hidden="true" />
+        )}
+        <Link className="bookmark-link" to="/notebook">
+          Index · p. 01
+        </Link>
+        {next ? (
+          <Link className="nav-link" to={next.path}>
+            p. {formatPageNumber(next.pageNumber)} →
+          </Link>
+        ) : (
+          <span className="small" aria-hidden="true" />
+        )}
+      </div>
+      <span className="page-num" aria-label={`Page ${resolvedPage}`}>
+        p. {formatPageNumber(resolvedPage)}
+      </span>
+    </nav>
+  )
 }
 
 export function Missing() {
+  const { user } = useNotebook()
   return <div className="leaf missing"><Masthead/><NotebookLink/><h1>This page isn’t available</h1>
-    <p>The requested roadmap, plan, or stage couldn’t be found on this device. Saved plans are stored in the browser where they were generated.</p>
-    <Link to="/notes">Go to the notebook</Link></div>
+    <p>The requested roadmap, plan, or stage couldn’t be found in your notebook.</p>
+    <Link to={user ? '/notebook' : '/'}>{user ? 'Go to Contents' : 'Go to cover'}</Link></div>
 }

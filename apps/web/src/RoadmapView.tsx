@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useNotebook } from './notebookStore'
 import { errors, generate, type DesignPalette, type Roadmap } from './roadmap'
 import {
   Arrow,
@@ -9,6 +10,7 @@ import {
   Masthead,
   Missing,
   NotebookLink,
+  PageControls,
   returnTargets,
   stagePath,
   tones,
@@ -26,8 +28,13 @@ import {
 
 export default function RoadmapPage({ detail = false }: { detail?: boolean }) {
   const { id, planId, stageId } = useParams()
-  const roadmap = id ? loadRoadmap(id) : null
+  const { projects, user, notebookLoading } = useNotebook()
+  const cloudProject = id ? projects.find(p => p.client_roadmap_id === id) : undefined
+  const roadmap = cloudProject?.roadmap ?? (id ? loadRoadmap(id) : null)
   const plan = roadmap?.plans.find(item => item.id === planId)
+  if (!roadmap && user && notebookLoading) {
+    return <div className="leaf missing"><Masthead/><p role="status">Turning to your page…</p></div>
+  }
   if (!roadmap || !plan) return <Missing/>
   const index = roadmap.plans.indexOf(plan)
   const stageIndex = plan.stages.findIndex(stage => stage.id === stageId)
@@ -40,16 +47,26 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
   const location = useLocation()
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
+  const { projects, user, saveProject, updateProject, updateProfile } = useNotebook()
+  const cloudProject = projects.find(p => p.client_roadmap_id === roadmap.id)
   const plan = roadmap.plans[index]
-  const last = rememberedStage(roadmap.id, plan.id)
+  const last = cloudProject?.remembered_stages?.[plan.id] ?? rememberedStage(roadmap.id, plan.id)
   const [refineOpen, setRefineOpen] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [refining, setRefining] = useState(false)
   const [refineError, setRefineError] = useState('')
 
+  useEffect(() => {
+    if (!user) return
+    void updateProfile({ lastOpenedPath: location.pathname })
+    if (cloudProject && cloudProject.selected_plan_id !== plan.id) {
+      void updateProject(roadmap.id, { selectedPlanId: plan.id })
+    }
+  }, [user, location.pathname, roadmap.id, plan.id])
+
   useLayoutEffect(() => {
     const state = location.state as { restoreStage?: string; saved?: boolean } | null
-    const lastStage = rememberedStage(roadmap.id, plan.id)
+    const lastStage = cloudProject?.remembered_stages?.[plan.id] ?? rememberedStage(roadmap.id, plan.id)
     const previous = returnTargets.get(location.key) ?? state?.restoreStage ?? (location.state?.switchPlan ? null : lastStage)
     returnTargets.delete(location.key)
     const target = typeof previous === 'string' ? document.getElementById('stage-' + previous) : null
@@ -63,7 +80,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
     setRefineError('')
     try {
       const updated = await generate(roadmap.idea, answers)
-      const saved = saveRoadmap(updated)
+      const saved = user ? Boolean(await saveProject(updated)) : saveRoadmap(updated)
       setRefineOpen(false)
       navigate(chartPath(updated.id, updated.plans[0].id), { state: { saved } })
     } catch (err) {
@@ -145,7 +162,7 @@ function Flowchart({ roadmap, index }: { roadmap: Roadmap; index: number }) {
           </Link>
         </li>)}
         <li><Arrow delay={plan.stages.length * 210}/><span className="node terminal lilac" style={{ animationDelay: plan.stages.length * 210 + 90 + 'ms' }}>Finish</span></li>
-      </ol></section></div>
+      </ol></section><PageControls currentPath={location.pathname}/></div>
   </>
 }
 
@@ -179,27 +196,54 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
   const location = useLocation()
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
+  const { projects, user, updateProject, updateProfile } = useNotebook()
+  const cloudProject = projects.find(p => p.client_roadmap_id === roadmap.id)
+  const checklistKey = `${plan.id}:${stage.id}`
   const context = location.state as { fromChart?: boolean; chartKey?: string; trigger?: string; saved?: boolean } | null
   const chart = chartPath(roadmap.id, plan.id)
 
   const [selectedIde, setSelectedIde] = useState(0)
-  const [selectedPalette, setSelectedPalette] = useState<string | null>(() => loadSelectedPalette(roadmap.id))
-  const [checks, setChecks] = useState<Record<string, boolean>>(() => loadChecklist(roadmap.id, plan.id, stage.id))
+  const [selectedPalette, setSelectedPalette] = useState<string | null>(
+    () => cloudProject?.selected_palette ?? loadSelectedPalette(roadmap.id)
+  )
+  const [checks, setChecks] = useState<Record<string, boolean>>(
+    () => cloudProject?.checklist_state?.[checklistKey] ?? loadChecklist(roadmap.id, plan.id, stage.id)
+  )
   const [copiedEnv, setCopiedEnv] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    void updateProfile({ lastOpenedPath: location.pathname })
+    if (cloudProject) {
+      const nextRemembered = { ...(cloudProject.remembered_stages ?? {}), [plan.id]: stage.id }
+      if (cloudProject.remembered_stages?.[plan.id] !== stage.id) {
+        void updateProject(roadmap.id, { rememberedStages: nextRemembered })
+      }
+    }
+  }, [user, location.pathname, roadmap.id, plan.id, stage.id])
 
   useLayoutEffect(() => {
     if (context?.chartKey && context.trigger) returnTargets.set(context.chartKey, context.trigger)
     rememberStage(roadmap.id, plan.id, stage.id)
     setSelectedIde(0)
-    setChecks(loadChecklist(roadmap.id, plan.id, stage.id))
+    setSelectedPalette(cloudProject?.selected_palette ?? loadSelectedPalette(roadmap.id))
+    setChecks(cloudProject?.checklist_state?.[checklistKey] ?? loadChecklist(roadmap.id, plan.id, stage.id))
     setCopiedEnv(false)
     heading.current?.focus()
-  }, [roadmap.id, plan.id, stage.id, context?.chartKey, context?.trigger])
+  }, [roadmap.id, plan.id, stage.id, checklistKey, context?.chartKey, context?.trigger])
 
   function toggleCheck(item: string) {
     const updated = { ...checks, [item]: !checks[item] }
     setChecks(updated)
     saveChecklist(roadmap.id, plan.id, stage.id, updated)
+    if (user && cloudProject) {
+      void updateProject(roadmap.id, {
+        checklistState: {
+          ...(cloudProject.checklist_state ?? {}),
+          [checklistKey]: updated,
+        },
+      })
+    }
   }
 
   function copyEnvSnippet() {
@@ -258,6 +302,9 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
                 onSelect={() => {
                   setSelectedPalette(palette.name)
                   saveSelectedPalette(roadmap.id, palette.name)
+                  if (user) {
+                    void updateProject(roadmap.id, { selectedPalette: palette.name })
+                  }
                 }}/>
             ))}
           </div>
@@ -314,6 +361,7 @@ function StagePage({ roadmap, index, stageIndex }: { roadmap: Roadmap; index: nu
         {previous ? <Link className="nav-link" replace state={{ ...context, turnBack: true }} to={stagePath(roadmap.id, plan.id, previous.id)}>← Previous</Link> : <button disabled>← Previous</button>}
         {next ? <Link className="nav-link" replace state={{ ...context, turnBack: false }} to={stagePath(roadmap.id, plan.id, next.id)}>Next →</Link> : <button disabled>Next →</button>}
       </nav>
+      <PageControls currentPath={location.pathname}/>
     </div>
   </>
 }

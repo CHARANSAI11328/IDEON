@@ -14,6 +14,8 @@ export interface AppConfig {
   rateLimitWindowMs: number;
   rateLimitMaxRequests: number;
   catalogStaleDays: number;
+  supabaseUrl?: string;
+  supabasePublishableKey?: string;
 }
 
 function parsePositiveInt(value: string | undefined, fallback: number): number {
@@ -52,5 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     rateLimitWindowMs: parsePositiveInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
     rateLimitMaxRequests: parsePositiveInt(env.RATE_LIMIT_MAX_REQUESTS, 10),
     catalogStaleDays: parsePositiveInt(env.CATALOG_STALE_DAYS, 90),
+    supabaseUrl: (env.SUPABASE_URL ?? env.VITE_SUPABASE_URL ?? 'https://adrgsozyspwnkdypdrbh.supabase.co').trim(),
+    supabasePublishableKey: (env.SUPABASE_PUBLISHABLE_KEY ?? env.VITE_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_QZFzJ0YozNsPTyxaIDqsvQ_CYmPJFxW').trim(),
   };
 }

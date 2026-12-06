@@ -75,6 +75,8 @@ export interface Roadmap {
 
 export type ErrorCode =
   | 'invalid_input'
+  | 'unauthorized'
+  | 'not_found'
   | 'generation_limit'
   | 'upstream_error'
   | 'unavailable'

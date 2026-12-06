@@ -74,3 +74,59 @@ export function loadChecklist(roadmapId: string, planId: string, stageId: string
 export function saveChecklist(roadmapId: string, planId: string, stageId: string, state: Record<string, boolean>) {
   write('checklist:' + roadmapId + ':' + planId + ':' + stageId, state)
 }
+
+export function listLocalRoadmaps(): Array<{
+  roadmap: Roadmap
+  selectedPalette: string | null
+  rememberedStages: Record<string, string>
+  checklistState: Record<string, Record<string, boolean>>
+}> {
+  const results: Array<{
+    roadmap: Roadmap
+    selectedPalette: string | null
+    rememberedStages: Record<string, string>
+    checklistState: Record<string, Record<string, boolean>>
+  }> = []
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const fullKey = localStorage.key(i)
+      if (!fullKey || !fullKey.startsWith(prefix + 'roadmap:')) continue
+      const id = fullKey.slice((prefix + 'roadmap:').length)
+      const roadmap = loadRoadmap(id)
+      if (!roadmap) continue
+      const rememberedStages: Record<string, string> = {}
+      const checklistState: Record<string, Record<string, boolean>> = {}
+      for (const plan of roadmap.plans) {
+        const st = rememberedStage(id, plan.id)
+        if (typeof st === 'string') rememberedStages[plan.id] = st
+        for (const stage of plan.stages) {
+          const chk = loadChecklist(id, plan.id, stage.id)
+          if (Object.keys(chk).length > 0) {
+            checklistState[`${plan.id}:${stage.id}`] = chk
+          }
+        }
+      }
+      results.push({
+        roadmap,
+        selectedPalette: loadSelectedPalette(id),
+        rememberedStages,
+        checklistState,
+      })
+    }
+  } catch {
+    return []
+  }
+  return results
+}
+
+export function clearLocalRoadmaps() {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith(prefix)) keys.push(k)
+    }
+    for (const k of keys) localStorage.removeItem(k)
+    memory.clear()
+  } catch { /* ignore */ }
+}
